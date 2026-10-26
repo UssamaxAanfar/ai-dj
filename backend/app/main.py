@@ -1,9 +1,11 @@
-import os
 from fastapi import FastAPI
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
+
+from app.db import engine
+from app.routers import tracks
 
 app = FastAPI(title="AI DJ API")
-engine = create_engine(os.environ["DATABASE_URL"])
+app.include_router(tracks.router)
 
 
 @app.get("/health")
