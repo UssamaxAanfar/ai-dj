@@ -7,7 +7,8 @@ API_URL = os.environ.get("API_URL", "http://localhost:8000")
 
 st.set_page_config(page_title="AI DJ", page_icon="🎧", layout="wide")
 st.title("🎧 AI DJ")
-
+if "selection" not in st.session_state:
+    st.session_state.selection = {}
 
 @st.cache_data(ttl=3600)
 def get_genres():
@@ -59,5 +60,44 @@ if data["results"]:
     c3.metric("Valence", f"{track['valence']:.2f}")
     st.progress(float(track["danceability"]), text=f"Danceability : {track['danceability']:.2f}")
     st.progress(float(track["acousticness"]), text=f"Acousticness : {track['acousticness']:.2f}")
+    if st.button("➕ Ajouter à ma sélection"):
+        st.session_state.selection[labels[choice]] = choice
+
 else:
     st.info("Aucun morceau ne correspond à ces filtres.")
+
+st.divider()
+st.subheader("🎯 Recommandations")
+sel = st.session_state.selection
+
+if not sel:
+    st.info("Ajoutez des morceaux à votre sélection depuis la fiche ci-dessus.")
+else:
+    st.write("**Ma sélection :**")
+    for label in sel.values():
+        st.write(f"• {label}")
+
+    c1, c2 = st.columns(2)
+    n = c1.slider("Nombre de recommandations", 5, 30, 10)
+    if c2.button("🗑️ Vider la sélection"):
+        st.session_state.selection = {}
+        st.rerun()
+
+    if st.button("Recommander"):
+        r = requests.post(
+            f"{API_URL}/recommend/similar",
+            json={"track_ids": list(sel), "limit": n},
+            timeout=60,
+        )
+        if r.ok:
+            rec = pd.DataFrame(r.json()["results"])
+            st.dataframe(
+                rec[["title", "artists", "genre", "tempo", "energy", "valence", "similarity"]],
+                use_container_width=True,
+                hide_index=True,
+            )
+        else:
+            st.error(r.json().get("detail", "Erreur"))
+
+
+
